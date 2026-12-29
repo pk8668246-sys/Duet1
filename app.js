@@ -13,6 +13,67 @@ let lastPing = Date.now(), lastFix = 0;
 
 const serverNow = () => performance.now() + offset;
 const api = (action, extra = '') => `/api/room/${room}/${action}?cid=${cid}${extra}`;
+// ---- End-to-end encryption ----
+// The room code is the secret. It stays in the part of the link after "#", which browsers never send to a server.
+const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const utf = new TextEncoder();
+let key;
+const pretty = code => code.match(/.{1,4}/g).join('-');
+async function unlock(secret) {
+  const base = await crypto.subtle.importKey('raw', utf.encode(secret), 'HKDF', false, ['deriveBits']);
+  const bits = async (info, n) => new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: utf.encode('musubi-v1'), info: utf.encode(info) }, base, n * 8));
+  key = await crypto.subtle.importKey('raw', await bits('key', 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  return [...await bits('room', 8)].map(n => ABC[n % 32]).join(''); // all the server ever learns
+}
+async function lock(bytes, label) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf.encode(label) }, key, bytes);
+  return new Blob([iv, data]);
+}
+const openBytes = (buf, label) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12), additionalData: utf.encode(label) }, key, buf.slice(12));
+async function seal(value, label) {
+  const bytes = new Uint8Array(await (await lock(utf.encode(JSON.stringify(value)), label)).arrayBuffer());
+  let s = ''; for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+const opened = new Map();
+async function unseal(box, label) {
+  if (!box) return null;
+  const id = label + box;
+  if (!opened.has(id)) {
+    let value = null;
+    try {
+      const bytes = Uint8Array.from(atob(box.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+      value = JSON.parse(new TextDecoder().decode(await openBytes(bytes, label)));
+    } catch {} // wrong key or tampered with: ignore it
+    if (opened.size > 500) opened.clear();
+    opened.set(id, value);
+  }
+  return opened.get(id);
+}
+const MUSIC = ['open.spotify.com', 'spotify.link', 'music.apple.com', 'youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be', 'soundcloud.com', 'on.soundcloud.com', 'www.jiosaavn.com', 'gaana.com'];
+function musicLink(value) {
+  try { const u = new URL(String(value)); return u.protocol === 'https:' && MUSIC.includes(u.hostname) && u.href.length < 500 ? u.href : ''; }
+  catch { return ''; }
+}
+async function decrypt(next) {
+  const song = await unseal(next.song, 'song');
+  next.name = song ? song.name : null;
+  next.youtube = song && /^[\w-]{11}$/.test(song.youtube) ? song.youtube : '';
+  next.link = musicLink(await unseal(next.link, 'link'));
+  for (const p of next.people) p.name = String(await unseal(p.name, 'name') || '').slice(0, 20) || 'Friend ' + p.no;
+  const chat = [];
+  for (const m of next.chat) {
+    const body = await unseal(m.box, 'chat');
+    if (!body || typeof body.t !== 'string') continue;
+    const reply = m.reply && (m.reply.deleted ? null : await unseal(m.reply.box, 'chat'));
+    if (m.reply) m.reply = { ...m.reply, name: String(reply?.n || ''), text: m.reply.deleted ? 'Deleted message' : String(reply?.t || '').slice(0, 80) };
+    chat.push({ ...m, text: body.t, name: String(body.n || 'Friend ' + m.no).slice(0, 20), k: body.k });
+  }
+  next.chat = chat;
+  return next;
+}
+
 const command = body => fetch(api('command'), { method: 'POST', body: JSON.stringify(body) });
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -98,27 +159,36 @@ async function loadYouTube(version) {
 }
 const target = () => state.position + (serverNow() + nudge - state.startAt) / 1000;
 
-async function enter(code) {
+async function enter(secret) {
   if (navigator.audioSession) navigator.audioSession.type = 'playback'; // ignore iPhone silent switch
   audio.src = silence();
   audio.play().catch(() => {});
-  room = code;
-  history.replaceState(null, '', '#' + room);
-  $('home').hidden = true; $('room').hidden = false; $('code').textContent = room;
+  room = await unlock(secret);
+  history.replaceState(null, '', '#' + pretty(secret));
+  $('home').hidden = true; $('room').hidden = false; $('app').classList.add('inroom'); $('code').textContent = pretty(secret);
   await syncClock();
   const es = new EventSource(api('events'));
   es.addEventListener('hello', e => { pid = JSON.parse(e.data).pid; });
-  es.addEventListener('signal', e => { const m = JSON.parse(e.data); queue = queue.then(() => onSignal(m.from, m.data)).catch(() => {}); });
-  es.onmessage = e => {
-    const next = JSON.parse(e.data), prev = state;
+  es.addEventListener('signal', e => {
+    const m = JSON.parse(e.data);
+    queue = queue.then(async () => {
+      // Call set-up is encrypted too, so the server can't slip itself into a voice call
+      const s = await unseal(m.box, 'signal');
+      if (s && s.from === m.from && s.to === pid) await onSignal(m.from, s.data);
+    }).catch(() => {});
+  });
+  es.addEventListener('typing', e => { const m = JSON.parse(e.data); setTyping(m.from, m.on); });
+  let inbox = Promise.resolve();
+  es.onmessage = e => { inbox = inbox.then(async () => {
+    const next = await decrypt(JSON.parse(e.data)), prev = state;
     state = next;
     if (state.name && state.version !== loaded && state.version !== loading) load(state.version);
     if (!prev || prev.playing !== state.playing || prev.startAt !== state.startAt || prev.version !== state.version) apply();
     render();
-  };
+  }).catch(() => {}); };
   es.addEventListener('full', () => { es.close(); alert('This room already has four listeners.'); location.href = '/'; });
   // After a reconnect the server may have forgotten that we loaded the song
-  es.onopen = () => { if (loaded >= 0) command({ type: 'ready', version: loaded }); if (mic) command({ type: 'voice', on: true }); };
+  es.onopen = () => { sendName(); if (loaded >= 0) command({ type: 'ready', version: loaded }); if (mic) command({ type: 'voice', on: true }); };
 }
 
 async function load(version) {
@@ -131,7 +201,7 @@ async function load(version) {
     if (!res.ok) throw new Error();
     const ext = name.split('.').pop().toLowerCase();
     const type = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav' }[ext] || 'audio/mpeg';
-    const blob = new Blob([await res.arrayBuffer()], { type });
+    const blob = new Blob([await openBytes(new Uint8Array(await res.arrayBuffer()), 'file')], { type });
     if (version !== loading) return;
     if (audio.src) URL.revokeObjectURL(audio.src);
     await new Promise((ok, no) => {
@@ -224,12 +294,13 @@ const interrupted = () => state.playing && ready() && media().paused && !timer &
 function render() {
   if (!state) return;
   const ok = ready(), stopped = interrupted(), total = ok ? media().duration : 0;
-  $('who').textContent = state.members > 1 ? `${state.members} listening ✓` : 'Waiting for others…';
-  drawMembers(state.members);
+  $('who').textContent = state.members > 1 ? `${state.members} listening` : 'Waiting for others…';
+  drawMembers(state.people);
+  glow();
   drawChat(state.chat || []);
   syncVoice();
   $('openLink').hidden = !state.link;
-  if (state.link) { $('openLink').href = state.link; $('openLink').textContent = 'Open shared song in ' + new URL(state.link).hostname.replace(/^(www|open|m|on)\./, '') + ' ↗'; }
+  if (state.link) { $('openLink').href = state.link; $('openLink').textContent = 'Open shared song in ' + new URL(state.link).hostname.replace(/^(www|open|m|on)\./, ''); }
   $('song').textContent = state.name || 'No song yet';
   $('status').textContent = stopped ? (ytMode ? 'Tap the video to start it on this phone.' : 'Sound is paused by your phone.') : !state.name ? 'Anyone can pick one.'
     : !ok ? 'Loading song…' : state.ready < state.members ? 'Waiting for everyone to load it…' : 'Ready';
@@ -246,15 +317,29 @@ setInterval(() => {
   $('now').textContent = fmt(position());
 }, 250);
 
-$('create').onclick = () => {
-  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  enter([...crypto.getRandomValues(new Uint8Array(8))].map(n => abc[n % abc.length]).join(''));
-};
+const clean = text => String(text).split('#').pop().toUpperCase().replace(/[^A-Z0-9]/g, ''); // a whole invite link works too
+let myName = '';
+try { myName = localStorage.getItem('name') || ''; } catch {}
+$('name').value = myName;
+function named() {
+  myName = $('name').value.trim().slice(0, 20);
+  if (!myName) { $('nameNote').textContent = 'Please enter your name first.'; $('name').focus(); return false; }
+  try { localStorage.setItem('name', myName); } catch {}
+  return true;
+}
+const sendName = async () => command({ type: 'name', box: await seal(myName, 'name') });
+$('create').onclick = () => { if (named()) enter([...crypto.getRandomValues(new Uint8Array(16))].map(n => ABC[n % 32]).join('')); };
 $('join').onclick = () => {
-  const code = $('joinCode').value.trim().toUpperCase();
-  if (/^[A-Z0-9]{8}$/.test(code)) enter(code); else alert('Enter the 8-character room code.');
+  if (!named()) return;
+  const code = clean($('joinCode').value);
+  if (code.length === 16) enter(code); else $('nameNote').textContent = 'Enter the 16-character room code, or open the invite link.';
 };
+$('name').onkeydown = e => { if (e.key === 'Enter') $(clean($('joinCode').value) ? 'join' : 'create').click(); };
 $('joinCode').value = location.hash.slice(1);
+if (clean($('joinCode').value).length === 16) {
+  $('homeTitle').textContent = "You're invited";
+  $('join').classList.add('primary'); $('create').classList.remove('primary');
+}
 $('share').onclick = async () => {
   const url = location.href;
   try {
@@ -273,7 +358,9 @@ $('file').onchange = async e => {
   if (!f) return;
   if (f.size > 25 * 1024 * 1024) return alert('Please pick a file under 25 MB.');
   $('status').textContent = 'Sending song…';
-  const res = await fetch(api('track', '&name=' + encodeURIComponent(f.name)), { method: 'POST', body: f }).catch(() => null);
+  const meta = await seal({ name: f.name.slice(-120) }, 'song');
+  const body = await lock(await f.arrayBuffer(), 'file');
+  const res = await fetch(api('track', '&meta=' + meta), { method: 'POST', body }).catch(() => null);
   if (!res?.ok) $('status').textContent = 'Upload failed. Please try again.';
 };
 $('nudge').oninput = () => { nudge = +$('nudge').value; $('nudgeVal').textContent = nudge; };
@@ -286,38 +373,45 @@ document.addEventListener('visibilitychange', async () => {
 });
 
 
-function drawMembers(n) {
-  $('count').textContent = `${n} / 4`;
-  const parts = [];
-  for (let i = 0; i < 4; i++) {
+function drawMembers(people) {
+  $('count').textContent = `${people.length} of 4 in the room`;
+  $('members').replaceChildren(...people.map(p => {
     const d = document.createElement('div'), a = document.createElement('div'), t = document.createElement('span');
     d.className = 'member'; a.className = 'avatar';
-    a.textContent = i < n ? '★' : '?';
-    t.textContent = i >= n ? 'Waiting' : i === 0 ? 'You' : 'Friend';
-    d.append(a, t); parts.push(d);
-    if (i < 3) { const line = document.createElement('div'); line.className = 'connector'; parts.push(line); }
-  }
-  $('members').replaceChildren(...parts);
+    a.textContent = [...p.name][0].toUpperCase();
+    t.textContent = p.pid === pid ? 'You' : p.name;
+    d.append(a, t); return d;
+  }));
+}
+// Soft light around the player, coloured by the video that is on
+let glowing = null;
+function glow() {
+  const id = state.youtube || '';
+  if (id !== glowing) { glowing = id; $('glow').style.backgroundImage = id ? `url(https://i.ytimg.com/vi/${id}/mqdefault.jpg), conic-gradient(#6f7dff, #e0619f, #ffb26b, #5fd3c4, #6f7dff)` : ''; }
+  $('screen').classList.toggle('playing', !!state.playing);
+  $('app').classList.toggle('video', !!id);
 }
 const skip = by => { if (ready()) command({ type: 'seek', position: Math.max(0, Math.min(length(), position() + by)) }); };
 $('back').onclick = () => skip(-10);
 $('forward').onclick = () => skip(10);
 $('sendLink').onclick = async () => {
   const found = $('linkInput').value.match(/https:\/\/\S+/);
-  const res = found && await command({ type: 'link', url: found[0] }).catch(() => null);
+  const link = found && musicLink(found[0]);
+  const res = link && await command({ type: 'link', box: await seal(link, 'link') }).catch(() => null);
   if (res?.ok) $('linkInput').value = ''; else alert('Paste a link from Spotify, Apple Music, YouTube, SoundCloud, JioSaavn or Gaana.');
 };
 
 // Sunrise or sunset over the sea
 const canvas = $('sky'), g = canvas.getContext('2d');
 const skies = {
+  roses: {},
   sunrise: { sky: ['#3f5b96', '#9db7df', '#ffd3b0', '#fff0c2'], sun: '#fff3b8', sea: ['#7fb3c8', '#1f5a7a'], sand: '#d9b98c' },
   moon: { sky: ['#050a1f', '#101c44', '#2a3b6e', '#56689b'], sun: '#f4f1dd' },
   sunset: { sky: ['#231c4a', '#6b3a78', '#e96a5c', '#ffb261'], sun: '#ffd27a', sea: ['#a5526a', '#1c2352'], sand: '#8a5f58' }
 };
 let w, h, mode, last = 0;
-const hour = new Date().getHours();
-mode = hour >= 4 && hour < 12 ? 'sunrise' : hour >= 12 && hour < 19 ? 'sunset' : 'moon';
+mode = 'roses';
+try { const saved = localStorage.getItem('look'); if (['sunrise', 'sunset', 'moon', 'roses'].includes(saved)) mode = saved; } catch {}
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function resize() {
   const d = Math.min(devicePixelRatio || 1, 1.5);
@@ -362,7 +456,36 @@ function mountains(t) {
     }
   });
 }
+// Roses: each shape is drawn once, then reused for every falling one
+function sprite(draw) { const c = document.createElement('canvas'); c.width = c.height = 80; const x = c.getContext('2d'); x.translate(40, 40); draw(x); return c; }
+const petal = sprite(x => {
+  const f = x.createLinearGradient(-20, -26, 16, 30); f.addColorStop(0, '#ff8fa3'); f.addColorStop(0.5, '#d9264c'); f.addColorStop(1, '#7c0f2b');
+  x.fillStyle = f; x.beginPath(); x.moveTo(0, 32); x.bezierCurveTo(-34, 10, -28, -30, -4, -24); x.bezierCurveTo(8, -34, 34, -18, 26, 4); x.bezierCurveTo(22, 18, 10, 24, 0, 32); x.fill();
+});
+const bloom = sprite(x => {
+  for (let i = 0; i < 16; i++) {
+    const r = 36 - i * 2.1, a = i * 2.4;
+    x.fillStyle = ['#8e1232', '#c01f45', '#e0415f', '#a8173a'][i % 4];
+    x.beginPath(); x.ellipse(Math.cos(a) * (16 - i), Math.sin(a) * (16 - i), r * 0.62, r * 0.46, a + 1.57, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = '#ff9db055'; x.stroke();
+  }
+});
+const fallers = Array.from({ length: 34 }, (_, i) => ({ x: (i * 0.7548777) % 1, y: (i * 0.5698403) % 1, size: i % 6 ? 16 + (i % 5) * 5 : 40 + (i % 4) * 5, speed: 22 + (i % 7) * 7, spin: (i % 2 ? 1 : -1) * (0.3 + (i % 3) * 0.2), bloom: i % 6 === 0 }));
+function roses(t) {
+  const s = still ? 0 : t / 1000;
+  g.fillStyle = fill(['#ffffff', '#fff1f3', '#ffdde3', '#ffc9d2'], 0, h); g.fillRect(0, 0, w, h);
+  fallers.forEach((p, i) => {
+    g.save();
+    g.translate(p.x * w + Math.sin(s * 0.7 + i) * 24, ((p.y * (h + 80) + s * p.speed) % (h + 80)) - 40);
+    g.rotate(s * p.spin + i);
+    if (!p.bloom) g.scale(1, 0.55 + Math.abs(Math.sin(s + i)) * 0.45); // petals flutter
+    g.globalAlpha = 0.9;
+    g.drawImage(p.bloom ? bloom : petal, -p.size / 2, -p.size / 2, p.size, p.size);
+    g.restore();
+  });
+}
 function paint(t) {
+  if (mode === 'roses') return roses(t);
   if (mode === 'moon') return mountains(t);
   const c = skies[mode], horizon = h * 0.68, s = still ? 0 : t / 1000;
   g.fillStyle = fill(c.sky, 0, horizon); g.fillRect(0, 0, w, horizon);
@@ -386,70 +509,157 @@ function animate(t) {
   if (t - last > 40) { last = t; paint(t); } // 25 frames a second is plenty, and saves battery
   requestAnimationFrame(animate);
 }
-const themes = ['sunrise', 'sunset', 'moon'];
-const label = () => { $('timeOfDay').textContent = { sunrise: '🌅 Sunrise', sunset: '🌇 Sunset', moon: '🌙 Moonlit' }[mode]; };
-$('timeOfDay').onclick = () => { mode = themes[(themes.indexOf(mode) + 1) % themes.length]; label(); paint(performance.now()); };
+const themes = ['sunrise', 'sunset', 'moon', 'roses'];
+const label = () => { document.body.dataset.theme = mode; $('timeOfDay').textContent = { sunrise: 'Sunrise', sunset: 'Sunset', moon: 'Moonlit', roses: 'Roses' }[mode]; };
+$('timeOfDay').onclick = () => { mode = themes[(themes.indexOf(mode) + 1) % themes.length]; label(); paint(performance.now()); try { localStorage.setItem('look', mode); } catch {} };
 addEventListener('resize', resize); label(); resize(); if (!still) requestAnimationFrame(animate);
 
 // Chat
-let replyTo = 0;
-function setReply(m, who) {
+let replyTo = 0, unread = 0, lastNewest = 0, seenSent = 0;
+const pending = [], nodes = new Map(), typers = new Map();
+const box = $('messages'), input = $('chatText');
+const chatOpen = () => !$('panel-chat').hidden;
+const atBottom = () => box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+const toBottom = () => { box.scrollTop = box.scrollHeight; };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const who = (p, name) => (p === pid ? 'You' : name);
+
+function setReply(m) {
   replyTo = m ? m.id : 0;
   $('replyBar').hidden = !m;
   if (!m) return;
-  $('replyText').textContent = `Replying to ${who}: ${m.image ? '📷 Picture' : m.text}`;
-  $('chatText').focus();
+  $('replyText').textContent = `${who(m.pid, m.name)}: ${m.text}`;
+  input.focus();
 }
 $('replyCancel').onclick = () => setReply(null);
-let shownChat = '';
-function drawChat(chat) {
-  const key = chat.map(m => m.id).join();
-  if (key === shownChat) return;
-  shownChat = key;
-  $('messages').replaceChildren(...chat.map(m => {
-    const box = document.createElement('div'), who = document.createElement('small');
-    box.className = m.pid === pid ? 'msg mine' : 'msg';
-    who.textContent = m.pid === pid ? 'You' : m.name;
-    box.append(who);
-    if (m.reply) {
-      const quote = document.createElement('div');
-      quote.className = 'quote';
-      quote.textContent = `${m.reply.pid === pid ? 'You' : m.reply.name}: ${m.reply.text}`;
-      box.append(quote);
-    }
-    if (!m.image) box.append(m.text);
-    else {
-      const img = document.createElement('img');
-      img.alt = 'Picture from ' + who.textContent;
-      img.onload = () => { $('messages').scrollTop = $('messages').scrollHeight; };
-      img.src = api('image', '&n=' + m.id);
-      box.append(img);
-    }
-    const answer = document.createElement('button');
-    answer.type = 'button'; answer.className = 'replyBtn'; answer.textContent = '↩ Reply';
-    answer.onclick = () => setReply(m, m.pid === pid ? 'yourself' : m.name);
-    box.append(answer);
-    return box;
-  }));
-  $('messages').scrollTop = $('messages').scrollHeight;
+
+// One bubble per message, updated in place so nothing flickers or jumps
+function bubble(key) {
+  let n = nodes.get(key);
+  if (n) return n;
+  const wrap = el('div', 'line'), b = el('div', 'msg'), from = el('small', 'from'), quote = el('div', 'quote'), text = el('span', 'text'), meta = el('span', 'stamp');
+  const actions = el('div', 'msgActions'), answer = el('button', '', 'Reply'), remove = el('button', '', 'Delete'), status = el('div', 'seen');
+  answer.type = remove.type = 'button';
+  actions.append(answer, remove); actions.hidden = true;
+  b.append(from, quote, text, meta); wrap.append(b, actions, status);
+  n = { wrap, b, from, quote, text, meta, actions, answer, remove, status };
+  // Tap for options, or swipe right to reply
+  let x = null;
+  b.onclick = () => { for (const o of nodes.values()) if (o !== n) o.actions.hidden = true; if (n.m.id) actions.hidden = !actions.hidden; else if (n.m.failed) deliver(n.m); };
+  b.ontouchstart = e => { x = e.touches[0].clientX; };
+  b.ontouchmove = e => { if (x !== null) b.style.transform = `translateX(${Math.max(0, Math.min(70, e.touches[0].clientX - x))}px)`; };
+  b.ontouchend = b.ontouchcancel = e => {
+    if (x !== null && n.m.id && e.changedTouches[0].clientX - x > 55) setReply(n.m);
+    x = null; b.style.transform = '';
+  };
+  answer.onclick = () => { actions.hidden = true; setReply(n.m); };
+  remove.onclick = () => { if (confirm('Delete this message for everyone?')) command({ type: 'delete', id: n.m.id }); };
+  nodes.set(key, n);
+  return n;
 }
-$('chatForm').onsubmit = async e => {
+function renderChat() {
+  const stick = atBottom();
+  const list = [...(state?.chat || []), ...pending];
+  const lastMine = [...(state?.chat || [])].reverse().find(m => m.pid === pid);
+  const keys = new Set();
+  list.forEach((m, i) => {
+    const mine = !m.id || m.pid === pid, key = mine && m.k ? m.k : 'm' + m.id;
+    keys.add(key);
+    const n = bubble(key);
+    n.m = m;
+    n.wrap.className = mine ? 'line mine' : 'line';
+    n.from.hidden = mine; n.from.textContent = m.name || '';
+    n.quote.hidden = !m.reply;
+    if (m.reply) n.quote.textContent = `${who(m.reply.pid, m.reply.name)}: ${m.reply.text}`;
+    n.text.textContent = m.text;
+    const read = m.id && m.to.length > 0 && m.to.every(p => m.seen.includes(p));
+    const time = new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    n.meta.textContent = time + (!mine ? '' : m.failed ? ' · Not sent, tap to retry' : !m.id ? ' 🕓' : read ? ' ✓✓' : ' ✓');
+    n.meta.classList.toggle('read', !!read);
+    n.remove.hidden = !mine;
+    let label = '';
+    if (m === lastMine && !pending.length && m.seen.length) {
+      const names = (state.people || []).filter(p => m.seen.includes(p.pid)).map(p => p.name);
+      label = read || !names.length ? 'Seen' : 'Seen by ' + names.join(', ');
+    }
+    n.status.textContent = label; n.status.hidden = !label;
+    if (box.children[i] !== n.wrap) box.insertBefore(n.wrap, box.children[i] || null);
+  });
+  for (const [key, n] of nodes) if (!keys.has(key)) { n.wrap.remove(); nodes.delete(key); }
+  if (stick) toBottom();
+}
+function drawChat(chat) {
+  for (let i = pending.length - 1; i >= 0; i--) if (chat.some(m => m.pid === pid && m.k === pending[i].k)) pending.splice(i, 1);
+  if (replyTo && !chat.some(m => m.id === replyTo)) setReply(null);
+  const newest = chat.length ? chat[chat.length - 1].id : 0;
+  if (!chatOpen()) unread += chat.filter(m => m.id > lastNewest && m.pid !== pid).length;
+  lastNewest = Math.max(lastNewest, newest);
+  renderChat(); badge(); markSeen();
+}
+function badge() { $('badge').textContent = unread; $('badge').hidden = !unread; }
+// "Seen" is only sent when the messages are really on screen
+function markSeen() {
+  if (!chatOpen() || document.hidden) return;
+  const last = [...(state?.chat || [])].reverse().find(m => m.pid !== pid);
+  if (last && last.id > seenSent) { seenSent = last.id; command({ type: 'seen', id: last.id }).catch(() => { seenSent = 0; }); }
+}
+document.addEventListener('visibilitychange', markSeen);
+
+// "Asha is typing…"
+function setTyping(from, on) {
+  clearTimeout(typers.get(from));
+  if (on) typers.set(from, setTimeout(() => setTyping(from, false), 5000)); else typers.delete(from);
+  drawTyping();
+}
+function drawTyping() {
+  const names = (state?.people || []).filter(p => typers.has(p.pid)).map(p => p.name);
+  const others = (state?.people || []).filter(p => p.pid !== pid).map(p => p.name);
+  const stick = atBottom();
+  $('chatSub').textContent = names.length ? `${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} typing…` : others.join(', ') || 'Waiting for others…';
+  $('chatSub').classList.toggle('typing', !!names.length);
+  $('dots').hidden = !names.length;
+  if (stick) toBottom();
+}
+let typedAt = 0, idle;
+const stopTyping = () => { clearTimeout(idle); if (typedAt) { typedAt = 0; command({ type: 'typing', on: false }).catch(() => {}); } };
+input.oninput = () => {
+  if (!input.value.trim()) return stopTyping();
+  if (Date.now() - typedAt > 2000) { typedAt = Date.now(); command({ type: 'typing', on: true }).catch(() => {}); }
+  clearTimeout(idle); idle = setTimeout(stopTyping, 3000);
+};
+
+// Messages show at once and are sent one after another, in order
+let outbox = Promise.resolve();
+function deliver(m) {
+  m.failed = false; renderChat();
+  outbox = outbox.then(async () => {
+    const sealedText = await seal({ t: m.text, n: myName, k: m.k }, 'chat');
+    for (let i = 0; i < 5; i++) {
+      const res = await command({ type: 'chat', box: sealedText, replyTo: m.replyTo }).catch(() => null);
+      if (res?.ok) return;
+      await new Promise(ok => setTimeout(ok, 400));
+    }
+    m.failed = true; renderChat();
+  });
+}
+$('send').onpointerdown = e => e.preventDefault(); // keeps the keyboard open
+$('chatForm').onsubmit = e => {
   e.preventDefault();
-  const text = $('chatText').value.trim();
+  const text = input.value.trim().slice(0, 300);
   if (!text) return;
-  $('chatText').value = '';
-  const answering = replyTo;
-  setReply(null);
-  const res = await command({ type: 'chat', text, replyTo: answering }).catch(() => null);
-  if (!res?.ok && !$('chatText').value) $('chatText').value = text;
+  const quoted = (state?.chat || []).find(m => m.id === replyTo);
+  const m = { k: Math.random().toString(36).slice(2), pid, text, at: Date.now(), replyTo, reply: quoted && { pid: quoted.pid, name: quoted.name, text: quoted.text.slice(0, 80) } };
+  input.value = ''; setReply(null); stopTyping();
+  pending.push(m); deliver(m); toBottom();
+  input.focus();
 };
 
 // YouTube search and links
 const videoId = text => text.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:\S*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/)?.[1];
-function pick(id, title) {
-  command({ type: 'youtube', id, title });
+async function pick(youtube, title) {
+  command({ type: 'song', box: await seal({ youtube, name: String(title).slice(0, 120) }, 'song') });
   $('results').replaceChildren(); $('q').value = ''; $('searchNote').textContent = '';
-  $('song').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  
 }
 $('searchForm').onsubmit = async e => {
   e.preventDefault();
@@ -472,27 +682,10 @@ $('searchForm').onsubmit = async e => {
   } catch (err) { $('searchNote').textContent = err.message || 'Search failed.'; }
 };
 
-// Pictures are shrunk on the phone before sending
-$('photo').onchange = async e => {
-  const file = e.target.files[0]; e.target.value = '';
-  if (!file) return;
-  const url = URL.createObjectURL(file), img = new Image();
-  try {
-    img.src = url; await img.decode();
-    const scale = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-    const pen = c.getContext('2d'); pen.fillStyle = '#fff'; pen.fillRect(0, 0, c.width, c.height); pen.drawImage(img, 0, 0, c.width, c.height);
-    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.75));
-    const res = await fetch(api('image'), { method: 'POST', body: blob });
-    if (!res.ok) throw new Error();
-  } catch { alert("That picture couldn't be sent. Try another one."); }
-  URL.revokeObjectURL(url);
-};
-
 // Live voice chat: each phone connects directly to each of the others
 let pid = '', mic = null, queue = Promise.resolve();
 const peers = new Map();
-const signal = (to, data) => command({ type: 'signal', to, data });
+const signal = async (to, data) => command({ type: 'signal', to, box: await seal({ from: pid, to, data }, 'signal') });
 function drop(id) {
   const p = peers.get(id);
   if (!p) return;
@@ -537,11 +730,13 @@ function syncVoice() {
     }).catch(() => {});
   }
   drawVoice();
+  drawTyping();
 }
 function drawVoice() {
   const others = (state?.voices || []).filter(id => id !== pid);
   const states = [...peers.values()].map(p => p.pc.connectionState);
-  $('voice').textContent = mic ? '📞 Leave voice' : others.length ? `🎙️ Join voice chat (${others.length} talking)` : '🎙️ Join voice chat';
+  $('voice').textContent = mic ? 'Leave call' : others.length ? `Join call (${others.length})` : 'Voice call';
+  $('voiceNote').hidden = !mic && !$('voiceNote').dataset.error;
   $('mute').hidden = !mic;
   if (!mic) return;
   $('voiceNote').textContent = states.includes('failed') ? "Couldn't connect. Try another network or Wi-Fi, then rejoin."
@@ -552,12 +747,12 @@ function leaveVoice() {
   mic?.getTracks().forEach(t => t.stop()); mic = null;
   if (navigator.audioSession) navigator.audioSession.type = 'playback';
   command({ type: 'voice', on: false });
-  $('voiceNote').textContent = 'Talk live with everyone in the room. Headphones stop echo.';
+  $('voiceNote').textContent = '';
   syncVoice();
 }
 $('voice').onclick = async () => {
   if (mic) return leaveVoice();
-  $('voice').disabled = true;
+  $('voice').disabled = true; delete $('voiceNote').dataset.error;
   try {
     // iPhone only allows the microphone in this audio mode
     if (navigator.audioSession) navigator.audioSession.type = 'play-and-record';
@@ -566,7 +761,7 @@ $('voice').onclick = async () => {
     await command({ type: 'voice', on: true });
   } catch {
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
-    $('voiceNote').textContent = 'Allow the microphone to use voice chat.';
+    $('voiceNote').textContent = 'Allow the microphone to use voice chat.'; $('voiceNote').dataset.error = '1';
   }
   $('voice').disabled = false;
   syncVoice();
@@ -577,3 +772,28 @@ $('mute').onclick = () => {
   track.enabled = !track.enabled;
   $('mute').textContent = track.enabled ? 'Mute' : 'Unmute';
 };
+
+// Tabs
+function show(name) {
+  for (const other of ['music', 'chat', 'more']) {
+    $('panel-' + other).hidden = other !== name;
+    $('tab-' + other).setAttribute('aria-selected', String(other === name));
+  }
+  $('app').classList.toggle('chatting', name === 'chat');
+  if (name === 'chat') { unread = 0; badge(); drawTyping(); toBottom(); markSeen(); }
+  else input.blur();
+}
+for (const name of ['music', 'chat', 'more']) $('tab-' + name).onclick = () => show(name);
+$('chatBack').onclick = () => show('music');
+$('leave').onclick = () => { location.href = '/'; };
+
+// Fit exactly into what is visible, also when the phone keyboard is open
+function fit() {
+  const stick = atBottom();
+  document.documentElement.style.setProperty('--h', (window.visualViewport?.height || innerHeight) + 'px');
+  window.scrollTo(0, 0);
+  if (stick) toBottom();
+}
+window.visualViewport?.addEventListener('resize', fit);
+window.visualViewport?.addEventListener('scroll', () => window.scrollTo(0, 0));
+addEventListener('resize', fit); fit();
