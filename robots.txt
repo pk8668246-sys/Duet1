@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /api/
+Sitemap: https://duet-listen-together-h7c9.onrender.com/sitemap.xml

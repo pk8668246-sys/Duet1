@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.onrender.duet_listen_together_h7c9.twa",
+        "sha256_cert_fingerprints": ["76:F5:BC:B6:74:F7:C7:C5:80:08:1E:8A:60:4F:62:3E:21:A5:97:35:DA:AF:37:F6:4D:44:D0:87:F2:A0:C9:C2"]
+      }
+    }]

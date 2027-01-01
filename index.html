@@ -1,95 +1,247 @@
 <!doctype html>
-<html lang="en"><head><meta name="description" content="MUSUBI: listen to music together with up to four friends, with chat, on a beach at sunset."><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2b2350"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon-192.png"><title>MUSUBI — Listen Across Distance</title>
+<html lang="en" data-ui="red"><head><meta name="description" content="MUSUBI is a free web app to listen to music together online with up to four friends, on iPhone and Android, with chat and voice chat."><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#fff5f6"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="preconnect" href="https://www.youtube.com"><link rel="preconnect" href="https://i.ytimg.com"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon-192.png"><title>MUSUBI — Listen to Music Together Online</title><link rel="canonical" href="https://duet-listen-together-h7c9.onrender.com/"><meta property="og:type" content="website"><meta property="og:title" content="MUSUBI — Listen to Music Together Online"><meta property="og:description" content="MUSUBI is a free web app to listen to music together online with up to four friends, on iPhone and Android, with chat and voice chat."><meta property="og:url" content="https://duet-listen-together-h7c9.onrender.com/"><meta property="og:image" content="https://duet-listen-together-h7c9.onrender.com/icon-512.png">
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}html{background:#0b1030}
-body{margin:0;min-height:100vh;color:#fff;font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;background:linear-gradient(180deg,#0b1030 0,#2b2a6b 38%,#8a4f8f 68%,#e8857f 88%,#ffc38a 100%) fixed;overflow-x:hidden}
+:root{color-scheme:dark;--panel:#12152bcc;--line:#ffffff1c;--soft:#ffffff14;--muted:#b4b8d4;--accent:#8ea2ff;--h:100dvh}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#0f1228}
+body{color:#f6f7ff;font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 #sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
-.wrap{position:relative;z-index:1;max-width:460px;margin:auto;padding:calc(env(safe-area-inset-top) + 16px) 16px 40px}
-.brand strong{display:block;font-size:34px;font-weight:700;letter-spacing:-.6px}.brand small{font-size:15px;color:#ffffffb0}.mark{display:none}
-.hero{padding:26px 0 8px}.hero .eyebrow,.pills{display:none}.hero h1{font-size:28px;line-height:1.15;margin:0 0 8px;letter-spacing:-.4px}.hero p{margin:0;font-size:15px;color:#ffffffb8}.gradient{color:#ffc7d9}
-.glass{background:#1c1c3a8c;-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);border:.5px solid #ffffff2e;border-radius:26px;padding:18px;margin-top:14px}
-.eyebrow{display:block;font-size:13px;font-weight:600;color:#ffffff99}h2{font-size:22px;margin:4px 0 0}
-.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.members{display:flex;justify-content:space-around;margin:14px 0}.connector{display:none}.member{text-align:center;font-size:12px;color:#ffffffc0}
-.avatar{width:52px;height:52px;margin:0 auto 6px;border-radius:50%;display:grid;place-items:center;font-size:20px;background:linear-gradient(160deg,#ffb3c6,#8f86e8)}
-.codebar{display:flex;justify-content:space-between;gap:10px;border-top:.5px solid #ffffff30;padding-top:12px;font-size:13px;color:#ffffffa8}.codebar b{color:#fff;letter-spacing:2px;margin-left:6px}
-.actions{display:flex;gap:10px;margin-top:12px}
-button,.primary{font:600 17px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;border:0;border-radius:99px;min-height:50px;padding:0 20px;cursor:pointer;transition:transform .12s,opacity .2s}
-button:active,.primary:active,.upload:active{transform:scale(.96)}button:disabled{opacity:.4}
-.primary{background:#fff;color:#2b1f55;flex:1}.secondary,.circle{background:#ffffff24;color:#fff}
-a.primary{display:block;text-align:center;text-decoration:none;line-height:1.3;padding:15px 16px;margin-top:12px}
-input[type=text],input[type=url]{min-width:0;flex:1;height:50px;border:0;border-radius:14px;background:#ffffff1f;color:#fff;padding:0 14px;font-size:17px}input::placeholder{color:#ffffff80}
-#joinCode{text-transform:uppercase}
-.song{display:flex;flex-direction:column;text-align:center;gap:14px;margin-top:14px}
-.art{align-self:center;width:min(220px,62vw);aspect-ratio:1;border-radius:22px;display:grid;place-items:center;font-size:64px;background:linear-gradient(170deg,#1d2a6e,#7a4f9e 55%,#f59a8b);box-shadow:0 20px 45px #0006}
-.songtitle{font-size:20px;font-weight:700;overflow-wrap:anywhere}.sub{font-size:15px;color:#ffc7d9}
-input[type=range]{width:100%;accent-color:#fff;height:30px}
-.seeklabels{display:flex;justify-content:space-between;margin-top:14px;font-size:12px;color:#ffffff99;font-variant-numeric:tabular-nums}
-.controls{display:flex;justify-content:center;align-items:center;gap:22px;margin:10px 0 18px}.circle{width:54px;height:54px;padding:0;font-size:22px}
-.circle.play{background:#fff;color:#2b1f55;height:64px}
-.upload{display:block;text-align:center;border-radius:16px;background:#ffffff1f;padding:14px;cursor:pointer;transition:transform .12s}.upload input{display:none}.upload strong{display:block}.upload small,.note{display:block;font-size:13px;color:#ffffffa0}.note{margin-top:10px}
-.volume{display:flex;align-items:center;gap:12px;font-size:13px}.volume span{white-space:nowrap}
-.footer{display:none}[hidden]{display:none!important}
-button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid #9ecbff;outline-offset:2px}
-@media (prefers-reduced-motion:reduce){#sky{display:none}}
-input[type=search]{min-width:0;flex:1;height:50px;border:0;border-radius:14px;background:#ffffff1f;color:#fff;padding:0 14px;font-size:17px;-webkit-appearance:none}
-#searchForm .secondary{min-height:50px}
-#ytBox{width:100%;height:220px;border-radius:16px;overflow:hidden;background:#000}#ytBox iframe{width:100%;height:100%;border:0}
-.result{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;color:#fff;border-radius:14px;padding:8px 0;margin-top:6px;font-size:15px}
-.result img{width:80px;height:60px;border-radius:10px;object-fit:cover;flex:none}.result small{display:block;font-weight:400;font-size:13px;color:#ffffffa0}
-html,body{background:#2b2350}
-.glass{background:#1a1638a8}
-.brand,.hero{text-shadow:0 1px 8px #1a163899}
-.gradient,.sub{color:#ffd1a1}
-#timeOfDay{position:absolute;z-index:3;top:calc(env(safe-area-inset-top) + 12px);right:12px;min-height:38px;padding:0 14px;font-size:14px;background:#1a1638a8;color:#fff}
-#messages{max-height:240px;overflow-y:auto;margin:10px 0;display:flex;flex-direction:column;gap:8px}
-#messages:empty::before{content:'No messages yet. Say hi.';font-size:14px;color:#ffffffa0}
-.msg{align-self:flex-start;max-width:85%;padding:8px 12px;border-radius:18px;background:#ffffff24;overflow-wrap:anywhere;white-space:pre-wrap}
-.msg small{display:block;font-size:11px;color:#ffd1a1}.msg.mine{align-self:flex-end;background:#e96a5c}.msg.mine small{color:#fff}
-.msg img{display:block;width:220px;max-width:100%;border-radius:12px;margin-top:4px}
-#replyBar{display:flex;align-items:center;gap:10px;border-left:3px solid #ffd1a1;padding:2px 0 2px 10px;font-size:13px;color:#ffffffc0}
-#replyText{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#replyCancel{min-height:36px;width:36px;padding:0;background:#ffffff24;color:#fff;font-size:14px}
-.quote{border-left:3px solid #ffd1a1;background:#00000030;border-radius:6px;padding:3px 8px;margin:2px 0 4px;font-size:13px;opacity:.9}
-.replyBtn{display:block;min-height:28px;padding:0;margin-top:2px;background:none;color:#ffffffb0;font-size:12px}
-</style></head><body>
-<canvas id="sky" aria-hidden="true"></canvas><button id="timeOfDay" type="button"></button><main class="wrap">
-<header class="top"><div class="brand"><div class="mark">✦</div><div><strong>MUSUBI</strong><small>LISTEN TOGETHER. ANYWHERE.</small></div></div></header>
-<section class="hero"><div class="eyebrow">SOMEWHERE UNDER THE MOON</div><h1>One song.<br><span class="gradient">One sky.</span></h1><p>Even if we're worlds apart,<br>the same song brings us closer.</p><div class="pills"><span class="pill">✧ Private listening</span><span class="pill">◉ Up to 4 people</span><span class="pill">☄ Meteor skies</span></div></section>
+.app{position:fixed;left:0;right:0;top:0;height:var(--h);z-index:1;display:flex;flex-direction:column;gap:8px;max-width:1120px;margin:auto;padding:calc(env(safe-area-inset-top) + 8px) 10px calc(env(safe-area-inset-bottom) + 8px)}
+.glass{background:var(--panel);-webkit-backdrop-filter:blur(22px) saturate(150%);backdrop-filter:blur(22px) saturate(150%);border:1px solid var(--line);border-radius:18px}
+.top{flex:none;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 14px}.brand{font-weight:800;letter-spacing:3px;font-size:16px;margin-right:auto}
+button{font:600 14px/1.2 -apple-system,BlinkMacSystemFont,Roboto,system-ui,sans-serif;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:#fff;cursor:pointer;transition:transform .1s,background .2s}
+button:active{transform:scale(.96)}button:disabled{opacity:.4;cursor:default}
+.primary{background:#fff;border-color:#fff;color:#171a36}.top button{min-height:34px}
+input[type=text],input[type=url],input[type=search]{width:100%;min-width:0;height:44px;border:1px solid var(--line);border-radius:12px;background:#00000047;color:#fff;padding:0 13px;font-size:16px;-webkit-appearance:none}
+input::placeholder{color:#9397b8}input[type=range]{width:100%;accent-color:var(--accent);height:24px;margin:0}
+button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.note{font-size:12px;color:var(--muted)}p{margin:0;color:var(--muted)}
+#home{flex:1;min-height:0;display:flex;overflow-y:auto}
+.welcome{margin:auto;width:100%;max-width:400px;padding:22px;display:flex;flex-direction:column;gap:10px;text-align:center}
+.welcome h1{margin:0;font-size:27px;line-height:1.15;letter-spacing:-.5px}.join{display:flex;gap:8px}
+#nameNote{color:#ffb4bd;font-size:13px}#nameNote:empty{display:none}
+#room{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.stage{flex:none;display:flex;flex-direction:column;gap:6px;padding:10px 14px}
+.people{display:flex;align-items:center;gap:10px}.members{display:flex;gap:8px;margin-right:auto;min-width:0}
+.member{display:flex;flex-direction:column;align-items:center;width:44px;font-size:10px;color:var(--muted)}.member span{max-width:44px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:linear-gradient(140deg,#7b8cff,#d46aa8)}
+#who{font-size:12px;color:var(--muted)}
+.screen{position:relative;margin:4px 8px}
+.glow{position:absolute;inset:-10px;border-radius:30px;background:conic-gradient(from 0deg,#6f7dff,#e0619f,#ffb26b,#5fd3c4,#6f7dff);background-size:cover;background-position:center;filter:blur(24px) saturate(1.8);opacity:.5;transition:opacity .6s}
+.playing .glow{opacity:.85;animation:breathe 4s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.55;transform:scale(1.035)}}
+#ytBox{position:relative;width:100%;height:clamp(200px,28vh,300px);border-radius:14px;overflow:hidden;background:#000}#ytBox iframe{width:100%;height:100%;border:0}
+.art{position:relative;margin:auto;height:clamp(70px,17vh,190px);aspect-ratio:1;border-radius:18px;background:linear-gradient(150deg,#3b4392,#1a1e44);display:grid;place-items:center;font-size:44px;color:#ffffffc0}
+.songtitle{font-weight:700;font-size:16px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sub{text-align:center;font-size:12px;color:var(--muted)}
+.seekrow{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.controls{display:flex;gap:8px}.controls button{min-width:64px}.controls .play{flex:1;background:#fff;color:#171a36}
+#openLink{text-align:center;color:#c5d0ff;font-size:13px}
+.side{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.tabs{flex:none;display:flex;gap:4px;padding:4px}.tabs button{flex:1;min-height:36px;border:0;background:none;color:var(--muted)}.tabs button[aria-selected=true]{background:#ffffff24;color:#fff}
+#badge{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:#25c26e;color:#062b16;font-size:11px;line-height:18px}
+.panel{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:10px;overflow-y:auto}
+.panel>*{flex:none}.row{display:flex;gap:8px}.row button{flex:none}
+.upload{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px dashed #ffffff55;border-radius:12px;cursor:pointer;font-weight:600;font-size:14px}.upload input{display:none}
+.result{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:6px 0;font-size:13px}
+.result img{width:64px;height:48px;border-radius:8px;object-fit:cover;flex:none}.result small{display:block;font-weight:400;color:var(--muted)}
+#panel-chat{padding:0;overflow:hidden;gap:0}
+.chathead{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.chathead .title{margin-right:auto;min-width:0}.title b{display:block}.title span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.title span.typing{color:#5ee69b}
+#chatBack{padding:0;width:36px;font-size:20px}
+#voiceNote{padding:4px 12px;text-align:center}
+#panel-chat>#messages{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px;display:flex;flex-direction:column;gap:4px}
+#messages>:first-child{margin-top:auto}#messages:empty::after{content:'Messages are end-to-end encrypted. Say hi.';margin:auto;font-size:12px;color:var(--muted);text-align:center}
+.line{display:flex;flex-direction:column;align-items:flex-start;flex:none}.line.mine{align-items:flex-end}
+.msg{max-width:82%;padding:6px 10px;border-radius:14px 14px 14px 4px;background:#2b3050;overflow-wrap:anywhere;white-space:pre-wrap;transition:transform .15s;touch-action:pan-y;cursor:pointer;user-select:none;-webkit-user-select:none}
+.mine .msg{background:#3d50b5;border-radius:14px 14px 4px 14px}
+.from{display:block;font-size:11px;font-weight:700;color:#ffb8d2}
+.quote{border-left:3px solid #9fb0ff;background:#00000038;border-radius:6px;padding:3px 8px;margin:2px 0;font-size:12px;color:#dde1ff}
+.stamp{float:right;margin:6px 0 -2px 8px;font-size:10px;color:#c3c7e4;white-space:nowrap}.mine .stamp.read{color:#62d9ff}
+.msgActions{display:flex;gap:6px;margin:3px 0}.msgActions button{min-height:30px;font-size:12px}
+.seen{font-size:11px;color:var(--muted);margin:1px 4px 0}
+#dots{align-self:flex-start;margin:0 10px 4px;padding:8px 12px;border-radius:14px;background:#2b3050;display:flex;gap:4px}
+#dots i{width:7px;height:7px;border-radius:50%;background:#c3c7e4;animation:dot 1s infinite}#dots i:nth-child(2){animation-delay:.15s}#dots i:nth-child(3){animation-delay:.3s}
+@keyframes dot{30%{transform:translateY(-4px)}}
+#replyBar{display:flex;align-items:center;gap:8px;margin:0 8px;padding:4px 4px 4px 10px;border-left:3px solid var(--accent);background:#00000030;border-radius:8px;font-size:12px}
+#replyText{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#replyCancel{min-height:30px;width:30px;padding:0}
+#chatForm{display:flex;gap:8px;padding:8px}#chatForm input{border-radius:22px}#send{border-radius:22px;flex:none}
+/* Phone: the chat takes the whole screen */
+@media (max-width:759px){
+  .chatting .top,.chatting .tabs{display:none}
+  .chatting .stage{position:absolute;left:-200vw;width:90vw}
+  /* a YouTube video has to stay on screen to keep playing */
+  .chatting.video .stage{position:static;width:auto;padding:6px}
+  .chatting.video .screen{margin:0}.chatting.video #ytBox{height:200px}.chatting.video .glow{inset:0}
+}
+/* Laptop and tablet on its side: player on the left, everything else on the right */
+@media (min-width:760px){
+  #room{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);grid-template-rows:minmax(0,1fr)}
+  .stage{min-height:0;overflow-y:auto;justify-content:center;padding:18px}
+  .screen{margin:14px 18px}#ytBox{height:auto;aspect-ratio:16/9;max-height:56vh}.art{height:clamp(120px,36vh,320px)}
+  .songtitle{font-size:20px}#chatBack{display:none}
+  /* while chatting: the video as small as YouTube allows, and more room for the messages */
+  .chatting.video #room{grid-template-columns:minmax(330px,1fr) minmax(0,1.7fr)}
+  .chatting.video .screen{margin:0 auto;width:200px}.chatting.video #ytBox{width:200px;height:200px;aspect-ratio:auto}.chatting.video .glow{display:none}
+}
+@media (max-height:640px) and (max-width:759px){.members,#who,.sub{display:none}.people{justify-content:flex-end}.art{display:none}.app:not(.video) .screen{display:none}.stage{padding:6px 12px}}
+/* Phones: blurring over a moving background is what makes them lag and run hot, so use near-solid panels instead */
+@media (pointer:coarse){.glass{-webkit-backdrop-filter:none;backdrop-filter:none}.playing .glow{animation:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
 
-<section class="glass room" id="home"><div class="eyebrow">YOUR LISTENING ROOM</div><h2>The Red Thread ✿</h2>
-<div class="actions"><button class="primary" id="create">＋ Start a room</button></div>
-<div class="actions"><input type="text" id="joinCode" maxlength="8" placeholder="Room code" aria-label="Room code" autocomplete="off" autocapitalize="characters"><button class="secondary" id="join">Join room</button></div></section>
+/* Themes: the same layout, three sets of colours */
+:root,[data-ui=red]{color-scheme:dark;--bg:#2f0a12;--panel:#35101ae0;--solid:#3d121e;--line:#e8c4b83b;--soft:#f3d9cf14;--field:#1e060cb3;--text:#f7ece6;--muted:#cfaca5;--accent:#b23a48;--accent2:#7c1f30;--on:#fff6f1;--head:#f3d3c4;--bubble:#4d1c28;--live:#f0a9a0;--shadow:#0006}
+[data-ui=blue]{color-scheme:dark;--bg:#0a1634;--panel:#0f1d40e0;--solid:#12234b;--line:#a8c4ff33;--soft:#a8c4ff17;--field:#050d22b3;--text:#edf3ff;--muted:#a9bce3;--accent:#5b8def;--accent2:#3560c4;--on:#fff;--head:#cfe0ff;--bubble:#1b2e5c;--live:#9cc2ff;--shadow:#0006}
+[data-ui=white]{color-scheme:light;--bg:#f8f5f0;--panel:#fffdfae8;--solid:#fffdfa;--line:#ddd6cd;--soft:#f1ede7;--field:#fff;--text:#2c2a28;--muted:#77706a;--accent:#55504b;--accent2:#2f2c29;--on:#fffdfa;--head:#2c2a28;--bubble:#fff;--live:#4d6b57;--shadow:#3b302014}
+html,body{background:var(--bg)}body{color:var(--text)}
+.glass{background:var(--panel);border-color:var(--line);border-radius:20px;box-shadow:0 8px 30px var(--shadow)}
+.brand,.welcome h1,.songtitle,.title b,#count,.queuehead b{font-family:"Iowan Old Style","Playfair Display",Georgia,"Times New Roman",serif}
+.brand,.welcome h1{color:var(--head)}p,.note,.sub,#who,.member,.seekrow,.tabs button,.title span,.result small{color:var(--muted)}
+button{color:var(--text);background:var(--soft);border-color:var(--line)}
+.primary,.controls .play{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:var(--accent2);color:var(--on);box-shadow:0 5px 14px var(--shadow)}
+input[type=text],input[type=url],input[type=search]{background:var(--field);color:var(--text);border-color:var(--line)}input::placeholder{color:var(--muted);opacity:.8}
+input[type=range],input[type=checkbox]{accent-color:var(--accent)}
+.avatar,.art{background:linear-gradient(150deg,var(--accent),var(--accent2));color:var(--on)}.art{background-size:cover;background-position:center}
+.glow{background:conic-gradient(var(--accent),var(--line),var(--accent2),var(--accent))}
+.tabs button[aria-selected=true]{background:var(--accent);color:var(--on)}#badge{background:var(--accent2);color:var(--on);box-shadow:0 0 0 1px var(--on)}
+.upload{border-color:var(--line);color:var(--text);background:var(--soft)}#openLink,#nameNote{color:var(--live)}.result{border-color:var(--line)}
+/* the chat stays clear so the roses can be seen falling behind the messages */
+#panel-chat{background:color-mix(in srgb,var(--solid) 30%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none}
+.chathead,#chatForm,#replyBar,#voiceNote{background:var(--solid)}.chathead{border-bottom-color:var(--line)}.title span.typing{color:var(--live);font-weight:600}
+.msg,#dots{background:var(--bubble);border:1px solid var(--line)}.msg{box-shadow:0 2px 8px var(--shadow)}
+.mine .msg{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:var(--accent2);color:var(--on)}
+.from{color:var(--live)}.quote{background:var(--soft);border-left-color:var(--accent);color:var(--muted)}.mine .quote{background:#ffffff26;border-left-color:var(--on);color:var(--on)}
+.stamp{color:var(--muted)}.mine .stamp{color:var(--on);opacity:.75}.mine .stamp.read{color:var(--on);opacity:1;font-weight:700}
+.seen{align-self:flex-end;background:var(--solid);border-radius:8px;padding:0 6px;color:var(--muted)}
+#messages:empty::after{color:var(--muted)}#dots i{background:var(--muted)}
+#ask{width:min(300px,90vw);border:1px solid var(--line);border-radius:18px;background:var(--solid);color:var(--text);padding:16px}
+#ask[open]{display:flex;flex-direction:column;gap:8px}#ask::backdrop{background:#0009}#forAll{color:var(--live);font-weight:700}
+.line.ai .msg{border:1px solid var(--accent2)}.line.ai .text{white-space:pre-wrap}
+/* Searching */
+#searchDone{display:none}.searching #searchDone{display:block}
+.searching #panel-music>:not(#searchForm,#searchNote,#results){display:none}
+.searching #searchForm{position:sticky;top:-10px;z-index:2;background:var(--solid);padding:4px 0}
+.searching #searchForm input{flex:1}.searching #searchForm button{padding:0 10px}
+/* Color Clash */
+#turnDot{margin-left:5px;font-weight:800;color:var(--on);background:var(--accent2);border-radius:9px;padding:0 6px}
+.gamehead{display:flex;align-items:center;gap:8px}.gamehead b{margin-right:auto}#gameBack{padding:0;width:36px;font-size:20px}
+#gameSay{text-align:center;font-size:14px;font-weight:600}
+#table{display:flex;flex-direction:column;gap:10px}
+#rivals{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;font-size:12px}#rivals span{padding:3px 10px;border-radius:12px;border:1px solid var(--line)}#rivals .on{background:var(--accent);color:var(--on);font-weight:700}
+.middle{display:flex;justify-content:center;align-items:center;gap:14px}#colourNow{min-width:66px;font-weight:700;font-size:13px;padding:4px 8px;border-radius:10px}
+.card{--face:#b3263f;--light:#e8506a;--ink:#a01e36;position:relative;display:flex;align-items:center;justify-content:center;width:84px;height:126px;min-height:0;padding:0;flex:none;overflow:hidden;border:5px solid #fffdf8;border-radius:14px;color:#fff;background:radial-gradient(120% 90% at 20% 0%,var(--light),var(--face) 70%);box-shadow:0 1px 1px #0005,0 6px 12px #0007}
+.card::after{content:'';position:absolute;inset:0;background:linear-gradient(125deg,#ffffff4d,#ffffff0d 38%,transparent 39%);pointer-events:none}
+.card i{position:absolute;top:3px;left:4px;display:flex;flex-direction:column;align-items:center;font-style:normal;font-weight:800;font-size:16px;line-height:1;text-shadow:0 1px 2px #0008}
+.card i small{font-size:10px}.card i:last-of-type{top:auto;left:auto;right:4px;bottom:3px;transform:rotate(180deg)}
+.gem{display:flex;align-items:center;justify-content:center;width:50px;height:50px;border-radius:14px;transform:rotate(45deg);background:linear-gradient(135deg,#fff,#f3ece0);box-shadow:0 2px 5px #0006,inset 0 0 0 2px var(--face),inset 0 0 0 3px #d9b56a}
+.gem b{transform:rotate(-45deg);font:800 40px/1 Georgia,serif;color:var(--ink);text-shadow:1px 1px 0 #0000002e}
+.gem b.two{font-size:28px}.gem svg{display:block;width:42px;height:42px}.gem b.line6{border-bottom:3px solid;line-height:.95}
+.card.c-r,#colourNow.c-r,#pickColour .c-r{--face:#b3263f;--light:#e8506a;--ink:#a01e36}
+.card.c-y,#colourNow.c-y,#pickColour .c-y{--face:#d8930c;--light:#ffcb45;--ink:#8a5800}
+.card.c-g,#colourNow.c-g,#pickColour .c-g{--face:#14734e;--light:#2fae7b;--ink:#0f6141}
+.card.c-b,#colourNow.c-b,#pickColour .c-b{--face:#2450a8;--light:#4c86e8;--ink:#1f4694}
+#colourNow[class],#pickColour button{background:var(--face);color:#fff;text-shadow:0 1px 2px #0007}
+.card.c-w{--face:#17141f;--light:#453a5c}
+.c-w .gem{box-shadow:0 2px 6px #0007,inset 0 0 0 3px #d9b56a}
+.card.back{background:radial-gradient(circle,#5a2436,#22101a);box-shadow:inset 0 0 0 3px #22101a,inset 0 0 0 4px #d9b56a,0 6px 12px #0007}
+.card.back::before{content:'';position:absolute;width:52px;height:52px;border:1px solid #d9b56a;border-radius:11px;transform:rotate(45deg);background:repeating-linear-gradient(45deg,#d9b56a22 0 3px,transparent 3px 7px)}
+.card.back b{position:relative;font:800 15px/1 Georgia,serif;letter-spacing:.08em;color:#f6dfae;text-transform:uppercase}
+#pickColour{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#hand{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 6px;padding:8px 2px 10px}#hand .card{opacity:1;width:min(96px,calc((100% - 18px)/4));height:auto;aspect-ratio:2/3}#hand .card:not(:disabled){transform:translateY(-6px);box-shadow:0 0 0 2px #f6dfae,0 10px 16px #0008}#hand .card:disabled{filter:saturate(.7) brightness(.72)}
+@media (max-width:759px){.short.chatting.video #panel-game{margin-right:202px}}
+@media (min-width:760px){#gameBack{display:none}}
+/* Queue and theme picker */
+.controls{gap:6px}.controls button{min-width:0;padding:0 11px}.controls .step{font-size:16px;font-variant-emoji:text}
+.queuehead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}.queuehead label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+#queue{list-style:none;margin:0;padding:0}#queue li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+#queue .title{flex:1;min-width:0;text-align:left;background:none;border:0;border-radius:0;padding:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500}
+#queue .now .title{font-weight:700;color:var(--live)}#queue .remove{background:none;border:0;min-width:40px;color:var(--muted)}#queue .tag{min-width:40px;text-align:center;font-size:11px;color:var(--live)}
+.found{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}.found .result{flex:1;min-width:0;border:0}.addq{flex:none;font-size:12px;padding:0 9px}
+.themes{display:flex;gap:6px;margin-top:6px}.themes button{flex:1}.themes button[aria-pressed=true]{border:2px solid var(--accent)}
+.themes i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid var(--line)}
+/* A video on a phone: as small as YouTube allows (200 by 200), with the song and pause beside it */
+@media (max-width:759px){
+  .chatting.video .stage{display:grid;grid-template-columns:minmax(0,1fr) 200px;grid-template-rows:1fr auto;align-items:center;column-gap:10px;padding:6px}
+  .chatting.video .stage>:not(.screen,.songtitle,.controls){display:none}
+  .chatting.video .screen{grid-column:2;grid-row:1/3;width:200px;margin:0}
+  .chatting.video .songtitle{grid-column:1;grid-row:1;white-space:normal;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical}
+  .chatting.video .controls{grid-column:1;grid-row:2}.chatting.video .glow{display:none}.chatting.video .controls button:not(.play){display:none}
+}
+/* Phone with the keyboard open: messages use the full height, the video sits beside them */
+@media (max-width:759px){
+  .short.chatting .chathead,.short.chatting #voiceNote{display:none}
+  .short.chatting.video .stage{position:absolute;z-index:3;top:calc(env(safe-area-inset-top) + 8px);left:auto;right:10px;display:block;width:200px;height:200px;margin:0;padding:0;border:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .short.chatting.video .stage>:not(.screen){display:none}
+  .short.chatting.video .screen{width:200px;margin:0}
+  .short.chatting.video #messages,.short.chatting.video #dots{margin-right:202px}
+  .short.chatting.video #messages{padding:6px;font-size:13px}.short.chatting.video .msg{max-width:100%}
+}
+</style></head><body>
+<canvas id="sky" aria-hidden="true"></canvas><main class="app" id="app">
+<header class="top glass"><div class="brand">MUSUBI</div><button id="timeOfDay" type="button" aria-label="Change background scene"></button></header>
+
+<dialog id="ask" aria-labelledby="askTitle"><b id="askTitle"></b><button type="button" id="forAll">Delete for everyone</button><button type="button" id="forMe">Delete for me</button><button type="button" id="askCancel">Cancel</button></dialog>
+<div id="home"><section class="welcome glass">
+<h1 id="homeTitle">Listen together, wherever you are.</h1><p>Listen to music together online with up to 4 friends.</p>
+<input type="text" id="name" maxlength="20" placeholder="Your name" aria-label="Your name" autocomplete="nickname">
+<div id="nameNote" role="alert"></div>
+<button class="primary" id="create" type="button">Create a room</button>
+<div class="join"><input type="text" id="joinCode" maxlength="200" placeholder="Room code or invite link" aria-label="Room code or invite link" autocomplete="off" autocapitalize="characters"><button id="join" type="button">Join</button></div>
+<div class="note">Chat and songs are end-to-end encrypted. Questions starting with @ai go to Google Gemini.</div>
+</section></div>
 
 <div id="room" hidden>
-<section class="glass room"><div class="skycard"><div class="row"><span class="eyebrow">IN THE ROOM</span><span class="eyebrow" id="count">1 / 4</span></div><div class="members" id="members" aria-hidden="true"></div><div class="codebar"><span>ROOM CODE <b id="code"></b></span><span id="who" role="status"></span></div></div>
-<div class="actions"><button class="primary" id="share">↗ Invite your people</button></div></section>
+<section class="stage glass">
+<div class="people"><div class="members" id="members"></div><span id="who" role="status"></span><button class="primary" id="share" type="button">Invite</button></div>
+<div class="screen" id="screen"><div class="glow" id="glow" aria-hidden="true"></div><div id="ytBox" hidden><div id="yt"></div></div><div class="art" id="art" aria-hidden="true">&#9835;</div></div>
+<div class="songtitle" id="song">No song yet</div><div class="sub" id="status" role="status"></div>
+<div class="seekrow"><span id="now">0:00</span><input id="seek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Song position" disabled><span id="total">0:00</span></div>
+<div class="controls"><button class="step" id="prev" type="button" aria-label="Previous song" disabled>&#9198;&#xFE0E;</button><button id="back" type="button" aria-label="Back 10 seconds">&minus;10s</button><button class="play" id="play" type="button" disabled>Play</button><button id="forward" type="button" aria-label="Forward 10 seconds">+10s</button><button class="step" id="next" type="button" aria-label="Next song" disabled>&#9197;&#xFE0E;</button></div>
+<a id="openLink" target="_blank" rel="noopener noreferrer" hidden></a>
+</section>
 
-<section class="glass player"><div class="eyebrow">NOW PLAYING</div>
-<div class="song"><div id="ytBox" hidden><div id="yt"></div></div><div class="art" id="art">✦</div><div style="min-width:0;flex:1"><div class="songtitle" id="song">No song yet</div><div class="sub" id="status" role="status"></div></div></div>
-<div class="seeklabels"><span id="now">0:00</span><span id="total">0:00</span></div><input class="seek" id="seek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Song position" disabled>
-<div class="controls"><button class="circle" id="back" aria-label="Back 10 seconds">↶</button><button class="circle play" id="play" style="width:auto;min-width:130px;border-radius:99px;font-size:14px;font-weight:700;padding:0 20px" disabled>Play</button><button class="circle" id="forward" aria-label="Forward 10 seconds">↷</button></div>
-<label class="upload"><strong>♫ Choose a song from your phone</strong><small>MP3 or M4A, up to 25 MB</small><input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac"></label></section>
+<div class="side">
+<nav class="tabs glass" role="tablist"><button type="button" role="tab" id="tab-music" aria-selected="true">Music</button><button type="button" role="tab" id="tab-chat" aria-selected="false">Chat<span id="badge" hidden></span></button><button type="button" role="tab" id="tab-game" aria-selected="false">Game<span id="turnDot" hidden>!</span></button><button type="button" role="tab" id="tab-more" aria-selected="false">Settings</button></nav>
 
-<section class="glass player"><div class="eyebrow">ROOM CHAT</div>
-<div class="actions"><button type="button" class="secondary" id="voice" style="flex:1">🎙️ Join voice chat</button><button type="button" class="secondary" id="mute" hidden>Mute</button></div>
-<div class="note" id="voiceNote" role="status">Talk live with everyone in the room. Headphones stop echo.</div>
-<div id="messages" role="log" aria-live="polite"></div>
-<div id="replyBar" hidden><span id="replyText"></span><button type="button" id="replyCancel" aria-label="Cancel reply">✕</button></div>
-<form class="actions" id="chatForm"><input type="text" id="chatText" maxlength="300" placeholder="Say something" aria-label="Message" autocomplete="off" enterkeyhint="send"><button class="secondary">Send</button></form>
-<label class="upload" style="margin-top:10px"><strong>📷 Send a picture</strong><input type="file" id="photo" accept="image/*"></label></section>
-
-<section class="glass player"><div class="eyebrow">SEARCH YOUTUBE</div>
-<form class="actions" id="searchForm"><input type="search" id="q" placeholder="Song name or YouTube link" aria-label="Song name or YouTube link"><button class="secondary">Search</button></form>
-<div class="note" id="searchNote" role="status"></div><div id="results"></div></section>
-
-<section class="glass player"><div class="eyebrow">FROM YOUR MUSIC APP</div>
-<div class="actions"><input type="url" id="linkInput" placeholder="Paste a song link" aria-label="Song link from a music app"><button class="secondary" id="sendLink">Share</button></div>
-<a class="primary" id="openLink" target="_blank" rel="noopener noreferrer" hidden></a>
-<div class="note">Spotify, Apple Music, YouTube, SoundCloud, JioSaavn or Gaana. Everyone gets a button to open it. These songs play in that app, so they are not synced.</div></section>
-
-<section class="glass player"><div class="volume"><span>Echo fix <span id="nudgeVal">0</span> ms</span><input type="range" id="nudge" min="-400" max="400" step="10" value="0" aria-label="Timing adjustment"></div><div class="note">If you sound behind the others (common with Bluetooth), slide right.</div></section>
+<div class="panel glass" id="panel-music">
+<form class="row" id="searchForm"><input type="search" id="q" placeholder="Search or paste a link" aria-label="Search YouTube or paste a link"><button>Search</button><button type="button" id="searchDone">Done</button></form>
+<div class="note" id="searchNote" role="status"></div><div id="results"></div>
+<div class="row"><label class="upload" style="flex:1">Play a song from your device<input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac"></label><label class="upload" style="padding:0 12px">+ Queue<input id="fileQueue" type="file" multiple accept="audio/*,.mp3,.m4a,.wav,.aac"></label></div>
+<div class="queuehead"><b>Queue</b><label><input type="checkbox" id="autoplay" checked>Autoplay</label></div>
+<div class="note" id="queueEmpty">Nothing queued yet. Use + Queue to line songs up.</div><ol id="queue"></ol>
+<div class="note">With Autoplay on, more videos from the same channel follow the last one.</div>
+<div class="row"><input type="url" id="linkInput" placeholder="Spotify, Apple Music… link" aria-label="Song link from a music app"><button id="sendLink" type="button">Share</button></div>
+<div class="note">YouTube searches are not encrypted. Music-app links open in their own app.</div>
 </div>
-<div class="footer">MUSUBI ✧<div class="note">Even if we're worlds apart, press play together.</div></div></main>
+
+<div class="panel glass" id="panel-chat" hidden>
+<div class="chathead"><button type="button" id="chatBack" aria-label="Back">&#8592;</button><div class="title"><b>Room chat</b><span id="chatSub"></span></div><button type="button" id="clearChat" aria-label="Clear the chat" disabled>Clear</button><button type="button" id="mute" hidden>Mute</button><button type="button" id="voice">Voice call</button></div>
+<div class="note" id="voiceNote" role="status" hidden></div>
+<div id="messages" role="log" aria-live="polite"></div>
+<div id="dots" hidden><i></i><i></i><i></i></div>
+<div id="replyBar" hidden><span id="replyText"></span><button type="button" id="replyCancel" aria-label="Cancel reply">&#10005;</button></div>
+<div class="note" id="aiNote" role="status" hidden></div>
+<form id="chatForm"><input type="text" id="chatText" maxlength="300" placeholder="Message, or @ai…" aria-label="Message. Start with @ai to ask Gemini" autocomplete="off" enterkeyhint="send"><button class="primary" id="send">Send</button></form>
+</div>
+
+<div class="panel glass" id="panel-game" hidden>
+<div class="gamehead"><button type="button" id="gameBack" aria-label="Back">&#8592;</button><b>Color Clash</b><button type="button" id="gameEnd" hidden>End game</button></div>
+<div class="note" id="gameSay" role="status"></div>
+<button class="primary" type="button" id="gameStart">Deal the cards</button>
+<div id="table" hidden><div id="rivals"></div>
+<div class="middle"><button type="button" class="card back" id="deck" aria-label="Draw a card"><b>Draw</b></button><div id="pile"></div><span id="colourNow"></span></div></div>
+<div id="pickColour" hidden><button type="button" class="c-r" data-colour="r">&#9679; Red</button><button type="button" class="c-y" data-colour="y">&#9650; Gold</button><button type="button" class="c-g" data-colour="g">&#9632; Green</button><button type="button" class="c-b" data-colour="b">&#9670; Blue</button></div>
+<button type="button" id="gamePass" hidden>Pass</button>
+<div id="hand"></div>
+</div>
+<div class="panel glass" id="panel-more" hidden>
+<div><b>Theme</b><div class="themes"><button type="button" data-theme-pick="white"><i style="background:#f8f5f0"></i>White</button><button type="button" data-theme-pick="blue"><i style="background:#3560c4"></i>Blue</button><button type="button" data-theme-pick="red"><i style="background:#8c2434"></i>Red</button></div><div class="note">Saved on this device. The button at the top changes the background scene.</div></div>
+<div><b id="count"></b><div class="note">Room code</div><div id="code" style="font:600 15px ui-monospace,monospace;overflow-wrap:anywhere"></div></div>
+<div><b>Echo fix: <span id="nudgeVal">0</span> ms</b><input type="range" id="nudge" min="-400" max="400" step="10" value="0" aria-label="Timing adjustment"><div class="note">If you sound behind the others, slide right.</div></div>
+<div class="note">Names, chat, uploaded songs, song titles, links and call set-up are end-to-end encrypted. The server can still see who is connected, message times and sizes, when messages are seen, typing, and play or pause. YouTube sees your searches and what you play. For Autoplay suggestions, the server also sees which video is on.</div>
+<button id="leave" type="button">Leave room</button>
+</div>
+</div>
+</div>
+</main>
 <script src="/app.js"></script>
 </body></html>
